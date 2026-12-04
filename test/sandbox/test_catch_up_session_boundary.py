@@ -111,6 +111,7 @@ def test_t1_settlement_does_not_sweep_in_a_position_created_early_today(monkeypa
     it naive means the cutoff is read as UTC and lands 5.5 hours late, so a
     position created between 00:00 and 05:30 IST today looks like yesterday's.
     """
+    from database.sandbox_db import SandboxPositions, db_session
     from sandbox import catch_up_processor
     from sandbox.session_boundary import as_db_utc
 
@@ -118,6 +119,17 @@ def test_t1_settlement_does_not_sweep_in_a_position_created_early_today(monkeypa
     _clear_test_user(user_id)
 
     ist_midnight = datetime.combine(datetime.now(IST).date(), datetime.min.time(), tzinfo=IST)
+
+    # The catch-up counts CNC rows of every user, and other suites (the gthread
+    # sandbox tests) leave CNC rows in this database. Once one is dated before
+    # today it is due for T+1 and would trigger a settlement this row did not
+    # cause, so clear the rows the catch-up would count before planting ours.
+    SandboxPositions.query.filter(
+        SandboxPositions.product == "CNC",
+        SandboxPositions.created_at < as_db_utc(ist_midnight),
+    ).delete(synchronize_session=False)
+    db_session.commit()
+
     _create_position(
         user_id=user_id,
         symbol="SBIN",
