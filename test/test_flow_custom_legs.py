@@ -21,6 +21,7 @@ import io
 import os
 import re
 import sys
+from datetime import datetime
 
 import pytest
 
@@ -38,6 +39,28 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POSITION = {"x": 0, "y": 0}
 
 BASE_LEG = {"optionType": "CE", "action": "BUY", "quantity": 1}
+
+#: The day every relative-expiry test in this file treats as today. The fixtures list
+#: 2026 contracts, so the clock has to stand still on a day they are still live.
+_TEST_DAY = datetime(2026, 8, 24)
+
+
+@pytest.fixture
+def pinned_clock(monkeypatch):
+    """Resolve relative expiries as of ``_TEST_DAY`` instead of the real clock.
+
+    The executor and the option-strikes endpoint pick a relative expiry against
+    today's date, and these fixtures list 2026 contracts, so the tests would
+    fail once those dates pass.
+    """
+    import services.flow_node_contracts as contracts
+
+    class _PinnedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _TEST_DAY
+
+    monkeypatch.setattr(contracts, "datetime", _PinnedDatetime)
 
 
 def validate_legs(*legs, strict=True, **node_overrides):
@@ -314,6 +337,7 @@ class _FakeClient:
         return {"status": "success", "results": []}
 
 
+@pytest.mark.usefixtures("pinned_clock")
 class TestALegReachesTheBrokerAsBuilt:
     """The end of the chain: what the editor builds is what gets placed.
 
@@ -432,10 +456,8 @@ class TestOneExpiryRuleForTheRunAndThePicker:
     WEEKLY = ["28-AUG-26", "04-SEP-26", "11-SEP-26", "25-SEP-26", "30-OCT-26"]
     MONTHLY = ["28-AUG-26", "25-SEP-26", "29-OCT-26"]
 
-    def _at(self, day="2026-08-24"):
-        from datetime import datetime
-
-        return datetime.strptime(day, "%Y-%m-%d")
+    def _at(self, day=None):
+        return datetime.strptime(day, "%Y-%m-%d") if day else _TEST_DAY
 
     def test_current_week_is_the_nearest_listed_expiry(self):
         from services.flow_node_contracts import select_expiry
@@ -568,6 +590,7 @@ def leg_contracts_client(monkeypatch):
     return client
 
 
+@pytest.mark.usefixtures("pinned_clock")
 class TestTheLegBuilderOffersListedContracts:
     def _get(self, client, query):
         response = client.get(f"/flow/api/option-strikes?{query}")
