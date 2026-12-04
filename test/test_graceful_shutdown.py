@@ -39,6 +39,7 @@ import time
 import pytest
 
 from utils import shutdown as shutdown_mod
+from utils import stream_registry
 
 #: Every teardown step, in the order shutdown_runtime runs them.
 #
@@ -68,10 +69,18 @@ _REAL = {name: getattr(shutdown_mod, name) for name in _STEP_NAMES}
 
 @pytest.fixture(autouse=True)
 def _reset_state():
-    """Each test starts with the guard cleared."""
+    """Each test starts with the guard cleared, and leaves no stop signal behind.
+
+    The real shutdown_runtime sets the stream registry's drain flag and STOP
+    event, and those are process-wide: left set, every later test in the run
+    sees should_stop() and its streams and workers return at once. They are
+    cleared after each test only: clearing them before as well would let the
+    last test below pass with this reset removed.
+    """
     shutdown_mod._shutdown_done = False
     yield
     shutdown_mod._shutdown_done = False
+    stream_registry._reset_for_tests()
 
 
 @pytest.fixture(autouse=True)
@@ -395,3 +404,24 @@ def test_installing_handlers_is_idempotent(monkeypatch):
 
     assert registered == first, "second install should be a no-op"
     assert first, "at least SIGINT should have been registered"
+
+
+def test_the_teardown_tells_every_stream_to_stop(monkeypatch):
+    """Open streams end on their own instead of being cut off mid-response.
+
+    Keep the next test directly after this one: it checks that the stop signal
+    set here is gone once this test is over.
+    """
+    monkeypatch.setattr(shutdown_mod, "_remove_all_scoped_sessions", lambda: None)
+    monkeypatch.setattr(shutdown_mod, "_hooks", [])
+
+    shutdown_mod.shutdown_runtime()
+
+    assert stream_registry.should_stop()
+    assert stream_registry.STOP.is_set()
+
+
+def test_no_stop_signal_outlives_the_test_that_sent_it():
+    """A later test must not find OpenAlgo stopping because one above stopped it."""
+    assert not stream_registry.should_stop()
+    assert not stream_registry.STOP.is_set()
