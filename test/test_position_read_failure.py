@@ -156,6 +156,10 @@ def _plain_request(client, method, url, **kwargs):
     return client.request(method, url, **kwargs)
 
 
+def _plain_sahi_request(client, method, url, category, **kwargs):
+    return client.request(method, url, **kwargs)
+
+
 SPECS = {
     "aliceblue": Spec(
         path="/positions",
@@ -303,9 +307,7 @@ SPECS = {
         },
         error={"head": {"status": "2", "statusDescription": "Invalid Session"}, "body": None},
     ),
-    "fivepaisaxts": Spec(
-        path="/portfolio/positions", book=_xts_book, error=XTS_ERROR, reads_flat=True
-    ),
+    "fivepaisaxts": Spec(path="/portfolio/positions", book=_xts_book, error=XTS_ERROR),
     "flattrade": Spec(
         path="PositionBook",
         br_symbol="SBIN-EQ",
@@ -560,6 +562,16 @@ SPECS = {
         },
         error={"status": "error", "code": "e-101", "message": "Invalid session"},
         patches={"resolve_instrument": lambda symbol, exchange: ("NSE:SBIN", "NSE_EQ", 1)},
+    ),
+    "sahi": Spec(
+        path="/v1/positions",
+        book=lambda q: {
+            "positions": []
+            if q is None
+            else [{"symbol": "SBIN", "exchange_segment": "NSE", "product": "I", "net_qty": q}]
+        },
+        error={"code": "UNAUTHORIZED", "message": "Invalid or expired access token"},
+        patches={"sahi_request": _plain_sahi_request},
     ),
     "samco": Spec(
         path="/position/getPositions",
@@ -860,7 +872,9 @@ def test_held_position_gives_the_same_order_as_before(harness, broker):
     assert h.orders == [expected]
 
 
-@pytest.mark.parametrize("broker", [b for b in BROKERS if SPECS[b].reads_flat])
+# Read from SPECS, not BROKERS: a plugin with no spec yet must fail
+# test_every_broker_plugin_is_covered by name, not stop collection.
+@pytest.mark.parametrize("broker", sorted(b for b in SPECS if SPECS[b].reads_flat))
 @pytest.mark.xfail(
     strict=True,
     reason=(
