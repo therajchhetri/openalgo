@@ -510,7 +510,7 @@ describe('StrategyBuilder live request orchestration', () => {
       'NIFTY',
       'NSE_INDEX',
       '18AUG26',
-      20,
+      40,
       { withGreeks: true }
     )
     fireEvent.click(screen.getByRole('button', { name: /Add Buy/ }))
@@ -716,6 +716,18 @@ describe('StrategyBuilder live request orchestration', () => {
     expect(requests('/api/v1/syntheticfuture')).toHaveLength(0)
     expect(requests('/api/v1/optiongreeks')).toHaveLength(0)
     expect(requests('/api/v1/multioptiongreeks')).toHaveLength(0)
+  })
+
+  it('loads 40 strikes each side of ATM so deep OTM hedges can be picked', async () => {
+    renderBuilder()
+
+    await waitFor(() => expect(requests('/api/v1/optionchain')).toHaveLength(1))
+    await waitForAddButton()
+
+    const [liveChainRequest] = mocks.fetchRequests.filter(
+      ({ url }) => url === '/api/v1/optionchain'
+    )
+    expect(liveChainRequest.body).toMatchObject({ underlying: 'NIFTY', strike_count: 40 })
   })
 
   it('does not label an authenticated socket Live before its first stream tick', async () => {
@@ -1002,7 +1014,7 @@ describe('StrategyBuilder live request orchestration', () => {
       'NIFTY',
       'NSE_INDEX',
       '18AUG26',
-      20,
+      40,
       { withGreeks: true }
     )
     expect(screen.getAllByText('18AUG26').length).toBeGreaterThan(0)
@@ -1057,7 +1069,7 @@ describe('StrategyBuilder live request orchestration', () => {
         'NIFTY',
         'NSE_INDEX',
         '18AUG26',
-        20,
+        40,
         { withGreeks: true }
       )
 

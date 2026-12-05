@@ -88,6 +88,14 @@ import { makeFormatCurrency } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
 import { showToast } from '@/utils/toast'
 
+// Strikes each side of ATM in every chain this page loads. It bounds the strike
+// lists and how far out a template's strike offsets can reach. 40 reaches deep
+// OTM hedges and stays within the 50 that Fyers' single-call option chain serves
+// (services/option_chain_service.py). It is not the API's 100 because the live
+// feed subscribes every strike's CE and PE, about 160 symbols per tab at 40, and
+// every 30 s poll quotes them all.
+const CHAIN_STRIKE_WINDOW = 40
+
 function optionExchangeFor(exchange: string): string {
   if (exchange === 'NFO' || exchange === 'NSE_INDEX') return 'NFO'
   if (exchange === 'BFO' || exchange === 'BSE_INDEX') return 'BFO'
@@ -248,7 +256,7 @@ export default function StrategyBuilder() {
     underlyingExchangeFor(selectedExchange, requestIdentity.underlying),
     requestIdentity.exchange,
     requestIdentity.expiry,
-    20,
+    CHAIN_STRIKE_WINDOW,
     { enabled: liveEnabled, oiRefreshInterval: 30_000, pauseWhenHidden: true }
   )
 
@@ -351,7 +359,7 @@ export default function StrategyBuilder() {
               selectedUnderlying,
               underlyingExchange,
               expiry,
-              20,
+              CHAIN_STRIKE_WINDOW,
               { withGreeks: true }
             )
           )
@@ -813,7 +821,7 @@ export default function StrategyBuilder() {
             selectedUnderlying,
             underlyingExchangeFor(selectedExchange, selectedUnderlying),
             normalizedExpiry,
-            20,
+            CHAIN_STRIKE_WINDOW,
             { withGreeks: true }
           )
         )
@@ -1397,7 +1405,7 @@ export default function StrategyBuilder() {
               selectedUnderlying,
               underlyingExchangeFor(selectedExchange, selectedUnderlying),
               legExpiry,
-              20,
+              CHAIN_STRIKE_WINDOW,
               { withGreeks: true }
             )
           )
