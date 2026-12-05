@@ -14,6 +14,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.telegram_db import get_bot_config
 from services.telegram_bot_service import TelegramBotService
 
+# Run with `uv run python test/test_telegram_bot.py`. It starts the configured bot
+# and polls until interrupted, so pytest must collect nothing here, even when this
+# file is named on the command line, where conftest's collect_ignore does not apply.
+__test__ = False
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"

@@ -14,6 +14,12 @@ from datetime import datetime
 from database.telegram_db import create_or_update_telegram_user, get_telegram_user
 from services.telegram_bot_service import telegram_bot_service
 
+# Run with `uv run python test/test_telegram_charts.py`. It stores a Telegram user
+# and fetches history from a running OpenAlgo server, so pytest must collect nothing
+# here, even when this file is named on the command line, where conftest's
+# collect_ignore does not apply.
+__test__ = False
+
 
 async def test_chart_generation():
     """Test chart generation directly"""

@@ -108,12 +108,19 @@ def _free_the_broker_login_slot():
 # These are manual diagnostics, not pytest modules. test_bot_web.py starts the
 # Telegram bot from its module body. The WebSocket scripts require a live proxy,
 # operator API key and timed terminal interaction; their ``test_*`` helpers take
-# ordinary arguments rather than fixtures.
+# ordinary arguments rather than fixtures. test_telegram_bot.py starts the bot
+# stored in the database and polls until interrupted. test_telegram_charts.py
+# stores a Telegram user in the database and fetches history from a running
+# OpenAlgo server. test_rate_limits_mock.py checks a mock defined in its own
+# file; its ``test_*`` helpers take ordinary arguments.
 #
 # Keep the scripts runnable directly while preventing collection from starting
 # external services or misclassifying their function parameters as fixtures.
 collect_ignore = [
     "test_bot_web.py",
+    "test_rate_limits_mock.py",
+    "test_telegram_bot.py",
+    "test_telegram_charts.py",
     "test_websocket.py",
     "test_websocket_service.py",
 ]

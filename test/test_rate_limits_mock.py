@@ -9,6 +9,11 @@ import time
 from collections import defaultdict, deque
 from datetime import datetime
 
+# Run with `uv run python test/test_rate_limits_mock.py`. Its test_* helpers take
+# ordinary arguments, so pytest must collect nothing here, even when this file is
+# named on the command line, where conftest's collect_ignore does not apply.
+__test__ = False
+
 
 class MockAPI:
     """Mock API server with rate limiting"""

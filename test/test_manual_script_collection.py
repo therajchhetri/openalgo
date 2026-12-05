@@ -7,6 +7,8 @@ import re
 import runpy
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -99,3 +101,26 @@ def test_live_websocket_script_is_ignored_and_has_no_embedded_api_key(
     namespace["main"]()
 
     assert any("OPENALGO_API_KEY is required" in message for message in messages)
+
+
+@pytest.mark.parametrize(
+    "script",
+    ["test_rate_limits_mock.py", "test_telegram_bot.py", "test_telegram_charts.py"],
+)
+def test_manual_script_is_ignored_and_keeps_its_cli_entrypoint(script: str) -> None:
+    conftest_tree = ast.parse((ROOT / "test" / "conftest.py").read_text(encoding="utf-8"))
+    assert script in _assigned_string_list(conftest_tree, "collect_ignore")
+
+    script_tree = ast.parse((ROOT / "test" / script).read_text(encoding="utf-8"))
+    # collect_ignore only covers directory runs; a file named on the command line
+    # is still collected unless the module itself opts out.
+    assert any(
+        isinstance(node, ast.Assign)
+        and [ast.unparse(target) for target in node.targets] == ["__test__"]
+        and ast.unparse(node.value) == "False"
+        for node in script_tree.body
+    )
+    assert any(
+        isinstance(node, ast.If) and ast.unparse(node.test) == "__name__ == '__main__'"
+        for node in script_tree.body
+    )
